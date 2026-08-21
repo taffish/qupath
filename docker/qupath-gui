@@ -1,0 +1,333 @@
+#!/bin/sh
+set -eu
+
+usage() {
+    cat <<'EOF'
+qupath-gui - start the QuPath desktop application through noVNC
+
+Usage:
+  qupath-gui [options] [-- QuPath-args...]
+
+Options:
+  --demo             open a generated local image; no input or network needed
+  --port PORT        noVNC HTTP port inside the container (default: 5801)
+  --vnc-port PORT    internal VNC port (default: 5901)
+  --display DISPLAY  X display to create (default: :1)
+  --geometry WxH     virtual screen size (default: 1440x900)
+  --bind-address IP  noVNC listen address (default: 0.0.0.0)
+  --url-host HOST    host printed in the browser URL (default: 127.0.0.1)
+  --host-port PORT   host port printed in the URL (default: --port)
+  --password PASS    require a VNC password
+  --no-password      do not require a VNC password (default)
+  --startup-timeout SEC  readiness timeout (default: 90)
+  -h, --help         show this help
+
+Example:
+  TAFFISH_DOCKER_RUN_ARGS="-p 127.0.0.1:8765:5801" \
+    taf-qupath qupath-gui --host-port 8765 --demo
+EOF
+}
+
+demo=false
+port=5801
+vnc_port=5901
+display=:1
+geometry=1440x900
+bind_address=0.0.0.0
+url_host=127.0.0.1
+host_port=
+password=
+startup_timeout=90
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --demo) demo=true; shift ;;
+        --port) port="${2:?missing value for --port}"; shift 2 ;;
+        --vnc-port) vnc_port="${2:?missing value for --vnc-port}"; shift 2 ;;
+        --display) display="${2:?missing value for --display}"; shift 2 ;;
+        --geometry) geometry="${2:?missing value for --geometry}"; shift 2 ;;
+        --bind-address) bind_address="${2:?missing value for --bind-address}"; shift 2 ;;
+        --url-host) url_host="${2:?missing value for --url-host}"; shift 2 ;;
+        --host-port) host_port="${2:?missing value for --host-port}"; shift 2 ;;
+        --password) password="${2:?missing value for --password}"; shift 2 ;;
+        --no-password) password=; shift ;;
+        --startup-timeout) startup_timeout="${2:?missing value for --startup-timeout}"; shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        --) shift; break ;;
+        *) echo "qupath-gui: unknown helper option: $1" >&2; usage >&2; exit 2 ;;
+    esac
+done
+
+require_integer() {
+    option="$1"
+    value="$2"
+    case "$value" in
+        ''|*[!0-9]*) echo "qupath-gui: $option must be a positive integer" >&2; exit 2 ;;
+    esac
+    [ "$value" -gt 0 ] || {
+        echo "qupath-gui: $option must be a positive integer" >&2
+        exit 2
+    }
+}
+
+require_port() {
+    require_integer "$1" "$2"
+    [ "$2" -le 65535 ] || {
+        echo "qupath-gui: $1 must be at most 65535" >&2
+        exit 2
+    }
+}
+
+case "$geometry" in
+    *x*) width="${geometry%%x*}"; height="${geometry#*x}" ;;
+    *) width=; height= ;;
+esac
+geometry_valid=true
+case "$width" in ''|*[!0-9]*) geometry_valid=false ;; esac
+case "$height" in ''|*[!0-9]*) geometry_valid=false ;; esac
+if [ "$geometry_valid" = true ]; then
+    [ "$width" -gt 0 ] && [ "$height" -gt 0 ] || geometry_valid=false
+fi
+[ "$geometry_valid" = true ] && [ "$geometry" = "${width}x${height}" ] || {
+    echo 'qupath-gui: --geometry must look like 1440x900' >&2
+    exit 2
+}
+
+case "$display" in
+    :*) display_number="${display#:}" ;;
+    *) display_number= ;;
+esac
+require_integer '--display number' "$display_number"
+require_port '--port' "$port"
+require_port '--vnc-port' "$vnc_port"
+require_integer '--startup-timeout' "$startup_timeout"
+[ -n "$bind_address" ] || { echo 'qupath-gui: --bind-address must not be empty' >&2; exit 2; }
+[ -n "$url_host" ] || { echo 'qupath-gui: --url-host must not be empty' >&2; exit 2; }
+if [ -z "$host_port" ]; then host_port="$port"; fi
+require_port '--host-port' "$host_port"
+if [ "$demo" = true ] && [ "$#" -ne 0 ]; then
+    echo 'qupath-gui: --demo cannot be combined with QuPath arguments' >&2
+    exit 2
+fi
+
+export DISPLAY="$display"
+export HOME="${HOME:-/root}"
+export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
+export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
+
+log_dir="/tmp/qupath-gui-$$"
+runtime_dir="$log_dir/runtime"
+mkdir -p /tmp/.X11-unix "$log_dir" "$runtime_dir" "$HOME"
+chmod 0700 "$runtime_dir"
+export XDG_RUNTIME_DIR="$runtime_dir"
+
+gui_url="http://${url_host}:${host_port}/vnc.html?autoconnect=1&resize=scale"
+shutdown_grace=5
+xvfb_pid=
+wm_pid=
+x11vnc_pid=
+app_pid=
+novnc_pid=
+probe_pid=
+auth_file=
+demo_java_options=
+cleanup_in_progress=false
+
+cleanup() {
+    [ "$cleanup_in_progress" = false ] || return 0
+    cleanup_in_progress=true
+    trap - INT TERM EXIT
+    for pid in "$probe_pid"; do
+        [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null || true
+    done
+    if [ -n "$app_pid" ] && kill -0 "$app_pid" 2>/dev/null; then
+        xdotool search --onlyvisible --name 'QuPath' windowclose %@ \
+          >/dev/null 2>&1 || true
+        i=0
+        while kill -0 "$app_pid" 2>/dev/null && [ "$i" -lt 10 ]; do
+            i=$((i + 1))
+            sleep 0.1
+        done
+        kill -0 "$app_pid" 2>/dev/null && kill -TERM "$app_pid" 2>/dev/null || true
+        i=0
+        while kill -0 "$app_pid" 2>/dev/null && [ "$i" -lt 20 ]; do
+            i=$((i + 1))
+            sleep 0.1
+        done
+        kill -0 "$app_pid" 2>/dev/null && kill -KILL "$app_pid" 2>/dev/null || true
+        wait "$app_pid" 2>/dev/null || true
+        app_pid=
+    fi
+    for pid in "$novnc_pid" "$x11vnc_pid" "$wm_pid" "$xvfb_pid"; do
+        [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null || true
+    done
+    (
+        sleep "$shutdown_grace"
+        for pid in "$probe_pid" "$novnc_pid" "$x11vnc_pid" "$wm_pid" "$xvfb_pid"; do
+            [ -n "$pid" ] && kill -KILL "$pid" 2>/dev/null || true
+        done
+    ) &
+    watchdog_pid=$!
+    for pid in "$probe_pid" "$novnc_pid" "$x11vnc_pid" "$wm_pid" "$xvfb_pid"; do
+        [ -n "$pid" ] && wait "$pid" 2>/dev/null || true
+    done
+    kill "$watchdog_pid" 2>/dev/null || true
+    wait "$watchdog_pid" 2>/dev/null || true
+    [ -n "$auth_file" ] && rm -f "$auth_file" 2>/dev/null || true
+}
+
+on_int() {
+    printf '\nStopping QuPath GUI (Ctrl-C).\n'
+    cleanup
+    exit 130
+}
+
+on_term() {
+    printf '\nStopping QuPath GUI (TERM).\n'
+    cleanup
+    exit 143
+}
+
+trap on_int INT
+trap on_term TERM
+trap cleanup EXIT
+
+cat <<EOF
+
+QuPath GUI is starting.
+
+Open this URL after mapping the container port to the host:
+  ${gui_url}
+
+If this is running on a remote server over SSH, tunnel the host port first:
+  ssh -N -L ${host_port}:127.0.0.1:${host_port} user@server
+
+Then open the same URL in your local browser after the ready message.
+
+Press Ctrl-C to stop this GUI session.
+Internal session logs:
+  ${log_dir}
+
+EOF
+
+Xvfb "$display" -screen 0 "${geometry}x24" -nolisten tcp >"$log_dir/xvfb.log" 2>&1 &
+xvfb_pid=$!
+i=0
+while [ ! -S "/tmp/.X11-unix/X${display_number}" ]; do
+    kill -0 "$xvfb_pid" 2>/dev/null || {
+        echo "qupath-gui: Xvfb failed; see $log_dir/xvfb.log" >&2
+        tail -n 80 "$log_dir/xvfb.log" >&2 || true
+        exit 1
+    }
+    i=$((i + 1))
+    [ "$i" -lt "$startup_timeout" ] || {
+        echo 'qupath-gui: Xvfb readiness timed out' >&2
+        exit 1
+    }
+    sleep 1
+done
+
+if [ "$demo" = true ]; then
+    demo_image="$log_dir/qupath-demo.png"
+    demo_prefs_root="$log_dir/demo-prefs"
+    mkdir -p "$demo_prefs_root"
+    demo_java_options="-Djava.util.prefs.userRoot=$demo_prefs_root"
+    if ! JAVA_TOOL_OPTIONS="$demo_java_options ${JAVA_TOOL_OPTIONS:-}" \
+      HOME="$log_dir/demo-home" QuPath script -a "$demo_image" -c \
+      'import qupath.lib.gui.prefs.PathPrefs; PathPrefs.imageTypeSettingProperty().set(PathPrefs.ImageTypeSetting.NONE); def img=new java.awt.image.BufferedImage(768,512,java.awt.image.BufferedImage.TYPE_INT_RGB); def g=img.createGraphics(); g.setColor(java.awt.Color.WHITE); g.fillRect(0,0,768,512); g.setColor(new java.awt.Color(166,38,82)); g.fillOval(80,80,260,260); g.setColor(new java.awt.Color(38,95,166)); g.fillRect(420,100,220,300); g.setColor(java.awt.Color.BLACK); g.drawString("QuPath TAFFISH demo",280,450); g.dispose(); javax.imageio.ImageIO.write(img,"PNG",new File(args[0]))' \
+      >"$log_dir/demo.log" 2>&1; then
+        echo "qupath-gui: demo image generation failed; see $log_dir/demo.log" >&2
+        tail -n 80 "$log_dir/demo.log" >&2 || true
+        exit 1
+    fi
+    test -s "$demo_image" || {
+        echo "qupath-gui: demo image was not created; see $log_dir/demo.log" >&2
+        tail -n 80 "$log_dir/demo.log" >&2 || true
+        exit 1
+    }
+    set -- --image "$demo_image"
+fi
+
+cat >"$log_dir/twmrc" <<'EOF'
+TitleFont "fixed"
+ResizeFont "fixed"
+MenuFont "fixed"
+IconFont "fixed"
+IconManagerFont "fixed"
+RandomPlacement
+NoHighlight
+EOF
+twm -f "$log_dir/twmrc" >"$log_dir/window-manager.log" 2>&1 &
+wm_pid=$!
+
+if [ -n "$password" ]; then
+    auth_file="$log_dir/vnc.passwd"
+    x11vnc -storepasswd "$password" "$auth_file" >/dev/null 2>&1
+    x11vnc -display "$display" -localhost -rfbport "$vnc_port" \
+      -rfbauth "$auth_file" -forever -shared -quiet >"$log_dir/x11vnc.log" 2>&1 &
+else
+    x11vnc -display "$display" -localhost -rfbport "$vnc_port" \
+      -nopw -forever -shared -quiet >"$log_dir/x11vnc.log" 2>&1 &
+fi
+x11vnc_pid=$!
+
+JAVA_TOOL_OPTIONS="-XX:ErrorFile=$log_dir/hs_err_pid%p.log $demo_java_options ${JAVA_TOOL_OPTIONS:-}" \
+  dbus-run-session -- QuPath --quiet "$@" >"$log_dir/application.log" 2>&1 &
+app_pid=$!
+
+/opt/noVNC/utils/novnc_proxy --listen "${bind_address}:${port}" \
+  --vnc "127.0.0.1:${vnc_port}" >"$log_dir/novnc.log" 2>&1 &
+novnc_pid=$!
+
+i=0
+while :; do
+    curl -fsS --connect-timeout 1 --max-time 2 \
+      "http://127.0.0.1:${port}/vnc.html" >/dev/null 2>&1 &
+    probe_pid=$!
+    http_ready=false
+    if wait "$probe_pid"; then http_ready=true; fi
+    probe_pid=
+    window_ready=false
+    if xdotool search --onlyvisible --name 'QuPath' >/dev/null 2>&1; then
+        window_ready=true
+    fi
+    if [ "$http_ready" = true ] && [ "$window_ready" = true ]; then break; fi
+    for pair in "$wm_pid:window-manager:window-manager.log" \
+                "$app_pid:QuPath:application.log" "$novnc_pid:noVNC:novnc.log" \
+                "$x11vnc_pid:x11vnc:x11vnc.log"; do
+        pid="${pair%%:*}"
+        rest="${pair#*:}"
+        name="${rest%%:*}"
+        log="${rest#*:}"
+        kill -0 "$pid" 2>/dev/null || {
+            echo "qupath-gui: $name exited before readiness; see $log_dir/$log" >&2
+            tail -n 80 "$log_dir/$log" >&2 || true
+            exit 1
+        }
+    done
+    i=$((i + 1))
+    [ "$i" -lt "$startup_timeout" ] || {
+        echo "qupath-gui: GUI readiness timed out; logs are in $log_dir" >&2
+        tail -n 80 "$log_dir/application.log" >&2 || true
+        tail -n 40 "$log_dir/novnc.log" >&2 || true
+        exit 1
+    }
+    sleep 1
+done
+
+printf '\nQuPath GUI is ready.\n'
+
+while kill -0 "$app_pid" 2>/dev/null && kill -0 "$novnc_pid" 2>/dev/null; do
+    sleep 1
+done
+
+status=0
+if ! kill -0 "$app_pid" 2>/dev/null; then
+    wait "$app_pid" || status=$?
+    app_pid=
+else
+    wait "$novnc_pid" || status=$?
+    novnc_pid=
+fi
+cleanup
+exit "$status"
