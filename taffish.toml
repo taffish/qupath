@@ -1,7 +1,7 @@
 [package]
 name = "qupath"
 kind = "tool"
-version = "0.7.0"
+version = "0.7.1"
 release = 1
 license = "Apache-2.0"
 main = "src/main.taf"
@@ -17,7 +17,7 @@ pipe = true
 command_mode = true
 
 [container]
-image = "ghcr.io/taffish/qupath:0.7.0-r1"
+image = "ghcr.io/taffish/qupath:0.7.1-r1"
 dockerfile = "docker/Dockerfile"
 build_platforms = "linux/amd64"
 
@@ -25,7 +25,7 @@ build_platforms = "linux/amd64"
 domain = "bio"
 categories = ["bioimaging", "digital-pathology", "microscopy", "image-analysis", "visualization"]
 keywords = ["qupath", "digital pathology", "whole slide imaging", "microscopy", "bio-formats", "openslide", "ome-tiff", "ome-zarr", "groovy", "novnc"]
-description = "QuPath 0.7.0 digital pathology and bioimage analysis, including headless scripting and OME conversion plus a browser-accessible desktop GUI."
+description = "QuPath 0.7.1 digital pathology and bioimage analysis, including headless scripting and OME conversion plus a browser-accessible desktop GUI."
 
 [upstream]
 name = "QuPath"
@@ -33,10 +33,10 @@ type = "github"
 repo = "qupath/qupath"
 homepage = "https://qupath.github.io/"
 manual = "https://qupath.readthedocs.io/en/stable/"
-release_url = "https://github.com/qupath/qupath/releases/tag/v0.7.0"
-downloads = "https://github.com/qupath/qupath/releases/download/v0.7.0/QuPath-v0.7.0-Linux.tar.xz; https://github.com/qupath/qupath/archive/refs/tags/v0.7.0.tar.gz; https://github.com/novnc/noVNC/archive/refs/tags/v1.7.0.tar.gz; https://github.com/novnc/websockify/archive/refs/tags/v0.13.0.tar.gz"
-version = "0.7.0"
-commit = "04ccfa4fb7d43e9b566393e08e83690b72248d44"
+release_url = "https://github.com/qupath/qupath/releases/tag/v0.7.1"
+downloads = "https://github.com/qupath/qupath/releases/download/v0.7.1/QuPath-v0.7.1-Linux.tar.xz; https://github.com/qupath/qupath/archive/refs/tags/v0.7.1.tar.gz; https://github.com/novnc/noVNC/archive/refs/tags/v1.7.0.tar.gz; https://github.com/novnc/websockify/archive/refs/tags/v0.13.0.tar.gz"
+version = "0.7.1"
+commit = "e0df3f61c833a728e72a79d388251fcbb2c9a0be"
 license = "GPL-3.0-or-later"
 citation = "Bankhead P, Loughrey MB, Fernandez JA, et al. QuPath: Open source software for digital pathology image analysis. Scientific Reports 7, 16878 (2017)."
 doi = "10.1038/s41598-017-17204-5"
@@ -46,5 +46,5 @@ strip_prefix = "v"
 [smoke]
 backend = "docker"
 timeout = 180
-exist = ["QuPath", "qupath-gui", "qupath-smoke", "Xvfb", "x11vnc", "xdotool", "websockify", "twm", "dbus-run-session", "python3", "curl", "timeout", "pgrep", "grep", "awk", "cut", "find", "tail", "sha256sum", "od", "tr", "ldd"]
-test = ["qupath-smoke identity", "qupath-smoke core", "qupath-smoke gui", "qupath-smoke gui-interrupt", "qupath-smoke errors"]
+exist = ["QuPath", "qupath-gui", "qupath-smoke", "Xvfb", "x11vnc", "xdotool", "websockify", "openbox", "xprop", "xwininfo", "xdpyinfo", "qupath-resources", "dbus-run-session", "python3", "curl", "timeout", "pgrep", "grep", "awk", "cut", "find", "tail", "sha256sum", "od", "tr", "ldd"]
+test = ["qupath-smoke identity", "qupath-smoke core", "qupath-smoke gui", "qupath-smoke gui-interrupt", "qupath-smoke errors", "qupath-smoke resources"]

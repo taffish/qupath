@@ -1,0 +1,6 @@
+{
+  "artifact": "taf-qupath-v0.7.1-r1",
+  "schema": "taffish.build/v1",
+  "source_sha256": "f20053c3ede139e8709d4b909c7bcaa889b16af904f6c6e73afeb55edd1ac289",
+  "wrapper_sha256": "7e37735426dcf9d5a34600fd3036fff2df98cf1cdacc2266119d4052e0541087"
+}

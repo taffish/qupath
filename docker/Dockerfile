@@ -1,8 +1,13 @@
 # syntax=docker/dockerfile:1.7
 
+# The official Linux jpackage contains x86_64 native code and a matching JRE.
+# Do not advertise arm64 from the separate macOS arm64 asset.
 ARG QUPATH_IMAGE_PLATFORM=linux/amd64
+# Debian apt repositories remain live. Diagnose unavailable packages against this
+# pinned base and the recorded inventory; do not disable version/hash/smoke gates.
+# Adopting changed repository bytes requires a new reviewed candidate.
 
-FROM --platform=$QUPATH_IMAGE_PLATFORM debian:12-slim AS novnc
+FROM --platform=$QUPATH_IMAGE_PLATFORM debian:12-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS novnc
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -39,13 +44,15 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked set -eux; \
     rm -f /tmp/novnc.tar.gz /tmp/websockify.tar.gz; \
     rm -rf /var/lib/apt/lists/*
 
-FROM --platform=$QUPATH_IMAGE_PLATFORM debian:12-slim AS qupath-asset
+FROM --platform=$QUPATH_IMAGE_PLATFORM debian:12-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS qupath-asset
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-ARG QUPATH_VERSION=0.7.0
-ARG QUPATH_ASSET_SHA256=165e27a0731d58ba039e9d0d34a54acf896bb92e81922370df295cb85418ce53
-ARG QUPATH_SOURCE_SHA256=5cd23875aa49a90d652726ddca0d06338c67084a005e453c39f0d7125623448e
+# Release/source URLs can disappear. Restore exact verified archives, or review
+# a successor; never repair a download failure by merely changing the checksum.
+ARG QUPATH_VERSION=0.7.1
+ARG QUPATH_ASSET_SHA256=5892ad283d9b574371064b26cc7c0be63d5c4c67d36576b06f2fe3857eb30a3f
+ARG QUPATH_SOURCE_SHA256=cc9e3345a6f2be3e81d44615712e829660101baccaeb089178b55f1ffed54f2a
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked set -eux; \
     rm -f /etc/apt/apt.conf.d/docker-clean; \
@@ -73,14 +80,14 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked set -eux; \
     rm -f /tmp/qupath.tar.xz; \
     rm -rf /var/lib/apt/lists/*
 
-FROM --platform=$QUPATH_IMAGE_PLATFORM debian:12-slim
+FROM --platform=$QUPATH_IMAGE_PLATFORM debian:12-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-ARG QUPATH_VERSION=0.7.0
-ARG QUPATH_COMMIT=04ccfa4fb7d43e9b566393e08e83690b72248d44
-ARG QUPATH_ASSET_SHA256=165e27a0731d58ba039e9d0d34a54acf896bb92e81922370df295cb85418ce53
-ARG QUPATH_SOURCE_SHA256=5cd23875aa49a90d652726ddca0d06338c67084a005e453c39f0d7125623448e
+ARG QUPATH_VERSION=0.7.1
+ARG QUPATH_COMMIT=e0df3f61c833a728e72a79d388251fcbb2c9a0be
+ARG QUPATH_ASSET_SHA256=5892ad283d9b574371064b26cc7c0be63d5c4c67d36576b06f2fe3857eb30a3f
+ARG QUPATH_SOURCE_SHA256=cc9e3345a6f2be3e81d44615712e829660101baccaeb089178b55f1ffed54f2a
 ARG NOVNC_VERSION=1.7.0
 ARG NOVNC_SOURCE_SHA256=b1003a11b6e6e8d8f7f5e5586daae7f8ca651d8aee0aa155ff9ac841c48f52c6
 ARG WEBSOCKIFY_VERSION=0.13.0
@@ -101,7 +108,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked set -eux; \
         ca-certificates \
         curl \
         dbus-x11 \
-        fonts-dejavu-core \
+        fonts-dejavu-core fonts-noto-cjk \
         libasound2 \
         libatk-bridge2.0-0 \
         libatk1.0-0 \
@@ -129,7 +136,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked set -eux; \
         libxtst6 \
         procps \
         python3 \
-        twm \
+        openbox x11-utils \
         x11vnc \
         xauth \
         xdotool \
@@ -161,7 +168,10 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked set -eux; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 
 COPY docker/qupath-gui /usr/local/bin/qupath-gui
-COPY docker/qupath-smoke.sh /usr/local/bin/qupath-smoke
+COPY docker/qupath-smoke.py /usr/local/bin/qupath-smoke
+COPY docker/qupath-resources.py /usr/local/bin/qupath-resources
+COPY docker/rfb-probe.py /opt/qupath-taffish/rfb-probe.py
+COPY docker/recipes/ /opt/qupath-taffish/recipes/
 
 ENV HOME=/root
 ENV LANG=C.UTF-8
@@ -169,8 +179,11 @@ ENV LC_ALL=C.UTF-8
 ENV LIBGL_ALWAYS_SOFTWARE=1
 ENV _JAVA_AWT_WM_NONREPARENTING=1
 
+# Build-time gate is identity/readability only, not an X11/timing test.
 RUN set -eux; \
-    chmod 0755 /usr/local/bin/qupath-gui /usr/local/bin/qupath-smoke; \
+    chmod 0755 /usr/local/bin/qupath-gui /usr/local/bin/qupath-smoke /usr/local/bin/qupath-resources; \
+    chmod 0755 /opt/qupath-taffish /opt/qupath-taffish/recipes; \
+    chmod 0644 /opt/qupath-taffish/rfb-probe.py /opt/qupath-taffish/recipes/*; \
     qupath-smoke buildtime
 
 EXPOSE 5801

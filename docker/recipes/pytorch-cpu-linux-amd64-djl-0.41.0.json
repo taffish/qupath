@@ -1,0 +1,60 @@
+{
+  "schema": "taffish.qupath.recipe.v1",
+  "id": "pytorch-cpu-linux-amd64-djl-0.41.0",
+  "version": "2.7.1",
+  "source": "https://publish.djl.ai/pytorch/2.7.1/files.txt",
+  "license": "From PyTorch:\n\nCopyright (c) 2016-     Facebook, Inc            (Adam Paszke)\nCopyright (c) 2014-     Facebook, Inc            (Soumith Chintala)\nCopyright (c) 2011-2014 Idiap Research Institute (Ronan Collobert)\nCopyright (c) 2012-2014 Deepmind Technologies    (Koray Kavukcuoglu)\nCopyright (c) 2011-2012 NEC Laboratories America (Koray Kavukcuoglu)\nCopyright (c) 2011-2013 NYU                      (Clement Farabet)\nCopyright (c) 2006-2010 NEC Laboratories America (Ronan Collobert, Leon Bottou, Iain Melvin, Jason Weston)\nCopyright (c) 2006      Idiap Research Institute (Samy Bengio)\nCopyright (c) 2001-2004 Idiap Research Institute (Ronan Collobert, Samy Bengio, Johnny Mariethoz)\n\nFrom Caffe2:\n\nCopyright (c) 2016-present, Facebook Inc. All rights reserved.\n\nAll contributions by Facebook:\nCopyright (c) 2016 Facebook Inc.\n\nAll contributions by Google:\nCopyright (c) 2015 Google Inc.\nAll rights reserved.\n\nAll contributions by Yangqing Jia:\nCopyright (c) 2015 Yangqing Jia\nAll rights reserved.\n\nAll contributions by Kakao Brain:\nCopyright 2019-2020 Kakao Brain\n\nAll contributions by Cruise LLC:\nCopyright (c) 2022 Cruise LLC.\nAll rights reserved.\n\nAll contributions by Tri Dao:\nCopyright (c) 2024 Tri Dao.\nAll rights reserved.\n\nAll contributions by Arm:\nCopyright (c) 2021, 2023-2024 Arm Limited and/or its affiliates\n\nAll contributions from Caffe:\nCopyright(c) 2013, 2014, 2015, the respective contributors\nAll rights reserved.\n\nAll other contributions:\nCopyright(c) 2015, 2016 the respective contributors\nAll rights reserved.\n\nCaffe2 uses a copyright model similar to Caffe: each contributor holds\ncopyright over their contributions to Caffe2. The project versioning records\nall such contribution and copyright details. If a contributor wants to further\nmark their specific copyright on a particular contribution, they should\nindicate their copyright solely in the commit message of the change when it is\ncommitted.\n\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright\n   notice, this list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright\n   notice, this list of conditions and the following disclaimer in the\n   documentation and/or other materials provided with the distribution.\n\n3. Neither the names of Facebook, Deepmind Technologies, NYU, NEC Laboratories America\n   and IDIAP Research Institute nor the names of its contributors may be\n   used to endorse or promote products derived from this software without\n   specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE\nARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE\nLIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR\nCONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF\nSUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS\nINTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN\nCONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)\nARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE\nPOSSIBILITY OF SUCH DAMAGE.\n\nDJL JNI/engine adapter: Apache-2.0; https://github.com/deepjavalibrary/djl/blob/v0.41.0/LICENSE\nPreserve upstream and third-party notices. CPU only; no NVIDIA runtime included.\n",
+  "files": [
+    {
+      "name": "libc10.so",
+      "url": "https://publish.djl.ai/pytorch/2.7.1/cpu/linux-x86_64/native/lib/libc10.so.gz",
+      "size": 460252,
+      "sha256": "9c62cedf0fa0221f082b788ed4c83065b1135e177daca69360082511e23d24d8",
+      "compression": "gzip",
+      "output_size": 1405280,
+      "output_sha256": "7c3bdb50fe83ab0041492ff747d948b52f26ece5e1102593f75e969210b0a34c"
+    },
+    {
+      "name": "libtorch_cpu.so",
+      "url": "https://publish.djl.ai/pytorch/2.7.1/cpu/linux-x86_64/native/lib/libtorch_cpu.so.gz",
+      "size": 111014991,
+      "sha256": "603475cf7ce97e1227d7906b3ec479d47fd7c329ba60ed970caec3c7348bcc31",
+      "compression": "gzip",
+      "output_size": 446372105,
+      "output_sha256": "8c4834a51853d0ee8cb7a8179709358bb3e8cb4c6a69994657486d46270a9d7d"
+    },
+    {
+      "name": "libgomp-98b21ff3.so.1",
+      "url": "https://publish.djl.ai/pytorch/2.7.1/cpu/linux-x86_64/native/lib/libgomp-98b21ff3.so.1.gz",
+      "size": 117420,
+      "sha256": "c08b0935d13c769565636eb1240c75fb14d038b370ac02be0aff397f4dcf73b2",
+      "compression": "gzip",
+      "output_size": 283265,
+      "output_sha256": "6b254201cafdc5389580d77139398a298f63ce3b139cfbcceade961ac0d721cb"
+    },
+    {
+      "name": "libtorch.so",
+      "url": "https://publish.djl.ai/pytorch/2.7.1/cpu/linux-x86_64/native/lib/libtorch.so.gz",
+      "size": 1789,
+      "sha256": "082a87c252267acf2810676dc203a9c6adb1119b93032d5a24c665f405a746b8",
+      "compression": "gzip",
+      "output_size": 7584,
+      "output_sha256": "aaa36e9d80c624fc796e0fd591ebe7a59262814f57bc639ec20f6ae91fadb760"
+    },
+    {
+      "name": "0.41.0-libdjl_torch.so",
+      "url": "https://publish.djl.ai/pytorch/2.7.1/jnilib/0.41.0/linux-x86_64/cpu/libdjl_torch.so",
+      "size": 4163600,
+      "sha256": "83d3da5a191f9de027e44fc88269e60749e51c0875589e42037115a6334d49e8",
+      "compression": "none",
+      "output_size": 4163600,
+      "output_sha256": "83d3da5a191f9de027e44fc88269e60749e51c0875589e42037115a6334d49e8"
+    }
+  ],
+  "binding": {
+    "kind": "pytorch",
+    "version": "2.7.1",
+    "djl_version": "0.41.0",
+    "flavor": "cpu"
+  }
+}

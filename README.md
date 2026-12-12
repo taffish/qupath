@@ -1,256 +1,295 @@
 # taf-qupath
 
-`taf-qupath` packages [QuPath](https://github.com/qupath/qupath) 0.7.0 for
-digital pathology and bioimage analysis. It preserves the complete official
-Linux application, including the bundled Java runtime, Bio-Formats,
-OpenSlide, OME-Zarr, ImageJ, Groovy scripting, processing, SVG, training, and
-DJL components.
+[QuPath](https://qupath.github.io/) 0.7.1 for digital pathology and bioimage
+analysis: the complete official Linux application, headless Groovy scripts,
+OME-TIFF/OME-Zarr conversion, and its native JavaFX desktop through noVNC.
 
-The app exposes two complementary surfaces:
+Package: `qupath 0.7.1-r1`; command: `taf-qupath`; native platform:
+`linux/amd64`. TAFFISH packaging is Apache-2.0; QuPath is GPL-3.0-or-later.
+No upstream analysis or scoring code is modified.
 
-- the official `QuPath` command for headless Groovy scripts, projects, images,
-  and OME-TIFF/OME-Zarr conversion;
-- `qupath-gui`, which runs the native JavaFX desktop application through
-  Xvfb, x11vnc, and noVNC for access from a host browser.
-
-Package identity:
-
-- name: `qupath`
-- command: `taf-qupath`
-- version: `0.7.0-r1`
-- TAFFISH packaging license: Apache-2.0
-- upstream license: GPL-3.0-or-later
-- native platform: `linux/amd64`
-
-## Scope
-
-Included upstream functions cover interactive whole-slide viewing and
-annotation, brightfield and fluorescence analysis, object and pixel
-classification, project workflows, Groovy batch scripting, and image export.
-The command line additionally provides `script` and `convert-ome`.
-
-The official release also contains its core reader and analysis extensions.
-QuPath's separate extension catalog is not preinstalled wholesale: optional
-extensions and model files have their own versions, licenses, downloads, and
-hardware requirements. Install only extensions you trust into a persistent
-user directory.
-
-## Installation
+## Install and command-line use
 
 ```sh
 taf update
-taf install qupath
+taf install qupath 0.7.1-r1
+taf-qupath --help
+taf-qupath -- --version
+taf-qupath QuPath script analysis.groovy
+taf-qupath QuPath script --image input.tif analysis.groovy
+taf-qupath QuPath convert-ome input.tif output.ome.tif --compression LZW
+taf-qupath QuPath convert-ome input.tif output.ome.zarr --no-parallelize
 ```
 
-Install the exact release with:
+Name `QuPath` explicitly before upstream subcommands. The wrapper's
+`-- --help` shows upstream help; `--help` shows concise usage for this package.
+Use a trusted script file rather than a complicated inline Groovy expression.
+Project scripts need upstream `--save` when their changes should be persisted.
+
+Upstream 0.7.1 logs invalid command-line options as `ERROR` but can still exit
+with status 0. Do not treat that status alone as proof of a valid command:
+check diagnostics and expected output files. Missing input and refused
+conversion overwrite do return nonzero. This packaging preserves that behavior.
+
+The current TAFFISH command boundary needs **literal shell quoting** for paths
+containing spaces or metacharacters, in addition to the outer shell's quoting:
 
 ```sh
-taf install qupath 0.7.0-r1
+taf-qupath QuPath convert-ome '"input with spaces.png"' '"output with spaces.ome.tif"'
+taf-qupath QuPath script '"analysis with spaces.groovy"'
 ```
 
-## GUI Quick Start Without Data
+These examples assume filenames without embedded double quotes or shell
+expansion characters. For arbitrary names, use a Groovy script and a safe
+working-directory alias; do not interpolate untrusted names into shell code.
 
-The built-in demo generates a local PNG, opens it in QuPath, and requires no
-network or test dataset. It uses an isolated, temporary QuPath preference root
-so the demo opens directly without changing the user's persistent preferences:
+## Browser desktop
+
+Docker:
 
 ```sh
 TAFFISH_CONTAINER_BACKEND=docker \
-TAFFISH_DOCKER_RUN_ARGS="-p 127.0.0.1:8765:5801" \
+TAFFISH_DOCKER_RUN_ARGS='-p 127.0.0.1:8765:5801' \
 taf-qupath qupath-gui --host-port 8765 --demo
 ```
 
-Wait for `QuPath GUI is ready.`, then open:
-
-```text
-http://127.0.0.1:8765/vnc.html?autoconnect=1&resize=scale
-```
-
-Press Ctrl-C in the launching terminal to stop the whole GUI session. The
-helper prints a stopping confirmation and cleans up QuPath, noVNC, x11vnc,
-twm, and Xvfb.
-
-Podman uses the corresponding runtime variable:
+Podman:
 
 ```sh
 TAFFISH_CONTAINER_BACKEND=podman \
-TAFFISH_PODMAN_RUN_ARGS="-p 127.0.0.1:8765:5801" \
+TAFFISH_PODMAN_RUN_ARGS='-p 127.0.0.1:8765:5801' \
 taf-qupath qupath-gui --host-port 8765 --demo
 ```
 
-## Open Real Images and Projects
-
-Run from a directory in which the input path is available to the container.
-Pass upstream QuPath arguments after the helper's `--` boundary:
+Apptainer on a native Linux host uses the host network, not `-p`:
 
 ```sh
-TAFFISH_DOCKER_RUN_ARGS="-p 127.0.0.1:8765:5801" \
+TAFFISH_CONTAINER_BACKEND=apptainer \
+taf-qupath qupath-gui --bind-address 127.0.0.1 \
+  --port 8765 --host-port 8765 --demo
+```
+
+Wait for `qupath-gui: ready;`, then open
+[the local desktop](http://127.0.0.1:8765/vnc.html?autoconnect=1&resize=scale).
+For a remote host, forward that same host port before opening the local URL:
+
+```sh
+ssh -N -L 8765:127.0.0.1:8765 USER@HOST
+```
+
+No TLS is provided. Publish only to host loopback and use SSH for remote access.
+A VNC password is authentication, **not encryption**. Prefer
+`--password-file secret.txt` over a password in command history; keep that
+file private and readable only by you. Never expose an unauthenticated session
+on a public interface.
+The desktop can reveal image names, paths, annotations and project metadata;
+share access only with authorized viewers.
+
+Press Ctrl-C in the launching terminal, or close the main QuPath window, to
+stop. The helper supervises QuPath, Xvfb, Openbox, x11vnc and websockify.
+Only a confirmed cleanup prints `stopped; owned`; cleanup failures retain
+diagnostics and return failure. Use `--log-dir logs` to retain component logs.
+Do not delete session directories or lock files while their process is active.
+
+Replace `--demo` with an upstream image or project argument after `--`:
+
+```sh
 taf-qupath qupath-gui --host-port 8765 -- --image slide.svs
-```
-
-Open a QuPath project:
-
-```sh
-TAFFISH_DOCKER_RUN_ARGS="-p 127.0.0.1:8765:5801" \
 taf-qupath qupath-gui --host-port 8765 -- --project study.qpproj
+taf-qupath qupath-gui --host-port 8765 -- --image '"slides/case 01.svs"'
 ```
 
-If a different host port is mapped, set `--host-port` to that host-side port;
-`--port` is the noVNC port inside the container. See all helper options with:
+Keep the appropriate backend port settings from the examples above.
+`--demo` generates a synthetic image offline; it cannot be combined with
+upstream image/project arguments. The desktop defaults to 1440×900; use
+`--geometry` within 1200×768 to 3840×2160 and noVNC scaling for a narrow window.
+
+## Inputs, outputs and persistent state
+
+Run in a mounted working directory containing inputs and writable output
+locations. Inputs include microscopy/whole-slide images, `.qpproj` projects
+and Groovy scripts. Outputs include saved projects, annotations, measurements,
+viewer exports and converted images. Proprietary formats require representative
+data validation; reader availability alone does not establish scientific fidelity.
+
+By default GUI preferences, caches and temporary files are session-private and
+removed on exit. Save work into the mounted working directory, not the temporary
+home. For persistent preferences/cache, first create an existing writable directory:
 
 ```sh
-taf-qupath qupath-gui --help
+mkdir -p qupath-state
+taf-qupath qupath-gui --state-dir qupath-state --host-port 8765 -- --image slide.svs
 ```
 
-With the current generated wrapper, a GUI image or project path containing
-spaces needs the documented literal-quote form so the inner command boundary
-receives one argument:
+Use the port settings above. `--state-dir` persists Java preferences and cache;
+QuPath's configurable **user directory** for extensions/scripts is separate.
+Select a mounted directory in Preferences if those should persist.
+The helper never deletes your explicit state directory.
+
+GUI online sources are opt-in with `--allow-network --state-dir qupath-state`.
+Default offline preferences suppress implicit update/download operations, but
+are not a security sandbox: use backend network isolation when required.
+Only load trusted JARs, Groovy scripts and models.
+
+The GUI defaults to `--java-xmx 4g`; increase it within the backend's memory
+limit for large slides. This option controls the helper's Java heap settings.
+Standalone `QuPath` retains the official launcher defaults.
+Rendering uses software OpenGL; no GPU inference profile is promised.
+
+## Optional engines and shared model resources
+
+Normal image viewing, scripting and classical analysis need **no downloaded
+deep-learning engine**. The official bundle includes the DJL extension and Java
+interfaces, but not CPU native engines or scientific models.
+
+`qupath-resources` provides explicit, versioned installation and whole-library
+verification. Nothing is selected or downloaded automatically. Bundled recipes:
+
+| Exact recipe ID | Engine | Download / installed payload |
+| --- | --- | --- |
+| `pytorch-cpu-linux-amd64-djl-0.41.0` | PyTorch 2.7.1 CPU | about 116 / 452 MB |
+| `tensorflow-cpu-linux-amd64-djl-0.41.0` | TensorFlow 2.16.1 CPU | about 149 / 632 MB |
+
+Decimal MB; allow space for both the download cache and installed payload,
+plus the default 1 GiB reserve. These payloads are **not embedded in the image**.
+An engine is not a trained model, and a model is not supplied by selecting it.
+Use a personal path such as `$PWD/qupath-resources`, or a site path such as
+`/srv/qupath-resources`. An administrator prepares the shared copy once;
+ordinary users bind that same copy read-only rather than installing duplicates.
 
 ```sh
-taf-qupath qupath-gui -- --image '"slides/case 01.svs"'
+taf-qupath qupath-resources catalog
+mkdir -p qupath-resources
+taf-qupath qupath-resources install --resource pytorch-cpu-linux-amd64-djl-0.41.0 --resource-root "$PWD/qupath-resources" --rights-reviewed --dry-run
+taf-qupath qupath-resources install --resource pytorch-cpu-linux-amd64-djl-0.41.0 --resource-root "$PWD/qupath-resources" --rights-reviewed --allow-network
+taf-qupath qupath-resources list --resource-root "$PWD/qupath-resources"
+taf-qupath qupath-resources run --resource-root "$PWD/qupath-resources" --engine pytorch-cpu-linux-amd64-djl-0.41.0--2.7.1 -- QuPath script analysis.groovy
 ```
 
-For a remote machine, keep the published port on remote localhost and tunnel
-it before opening the URL locally:
+These examples assume the working-directory path contains no spaces or shell
+metacharacters. Otherwise use the literal-quote convention above.
+Resource roots must already exist and be absolute. An administrator owns
+installation; consumers need only read/traverse permission. The installer
+publishes directories as 0755 and files as 0644 after size/hash checks.
+`--rights-reviewed` records your acknowledgement, not a license grant.
+
+To reuse a shared library, explicitly bind it read-only. Docker example:
 
 ```sh
-ssh -N -L 8765:127.0.0.1:8765 user@server
+TAFFISH_CONTAINER_BACKEND=docker \
+TAFFISH_DOCKER_RUN_ARGS='-v /srv/qupath-resources:/resources:ro' \
+taf-qupath qupath-resources run --resource-root /resources \
+  --engine pytorch-cpu-linux-amd64-djl-0.41.0--2.7.1 -- QuPath script analysis.groovy
 ```
 
-The default VNC session has no password because examples bind it only to
-`127.0.0.1`. Use `--password` if the session crosses an access-controlled
-network boundary; do not publish an unauthenticated noVNC port broadly. A
-password passed as a command-line argument can remain in shell history or
-runtime process metadata, so prefer localhost plus SSH tunneling for sensitive
-work and follow site policy for credential handling.
+For Podman use `TAFFISH_PODMAN_RUN_ARGS` and the same bind; for Apptainer use
+`TAFFISH_APPTAINER_RUN_ARGS='--bind /srv/qupath-resources:/resources:ro'`.
+There is no implicit home/system discovery or fallback library.
+When site policy disables Apptainer's automatic bind paths, explicit online
+preparation may also require `--bind /etc/resolv.conf:/etc/resolv.conf:ro` in
+`TAFFISH_APPTAINER_RUN_ARGS` for DNS. Keep certificate verification enabled;
+offline runs need no DNS or network access.
+`run` verifies **every installed member** before starting the selected engine,
+then sets its upstream native-library path. It does not rewrite scientific
+arguments or choose a model. Supply the prepared model's path in your script;
+`--model recipe-id--version` additionally verifies your explicit selection.
+Shared `run` is offline and rejects GUI `--allow-network`.
 
-Apptainer shares the host network namespace and does not use Docker-style
-`-p` port publishing. On a native amd64 host, bind explicitly to loopback and
-keep the displayed host port equal to the listening port:
+### Local files, site recipes and recovery
+
+For offline preparation, obtain the exact recipe files in advance and replace
+`--allow-network` with `--source-dir /absolute/source-directory`.
+For bundled engine recipes, source filenames are the recipe's `name` fields;
+their contents are the pinned compressed acquisition bytes, not unpacked files.
+
+To register your own already acquired model, prepare a JSON spec:
+
+```json
+{
+  "id": "my-reviewed-model",
+  "version": "1",
+  "source": "https://provider.example/model",
+  "binding": {"kind": "model", "format": "torchscript"},
+  "files": [{"name": "model.pt", "url": "https://provider.example/model.pt"}]
+}
+```
+
+The example URL is a placeholder, not a download service. Pin reviewed local
+bytes and an actual license/permission notice, then install the resulting recipe:
 
 ```sh
-taf-qupath qupath-gui --bind-address 127.0.0.1 --port 5801 \
-  --host-port 5801 --demo
+taf-qupath qupath-resources pin --spec model-spec.json --source-dir "$PWD/acquired-model" --license-file MODEL-LICENSE.txt --rights-reviewed > model-recipe.json
+taf-qupath qupath-resources install --recipe model-recipe.json --source-dir "$PWD/acquired-model" --resource-root "$PWD/qupath-resources" --rights-reviewed
 ```
 
-Apptainer does not provide the Docker/Podman amd64-emulation compatibility
-path on an arm64 host; use an amd64 execution environment. Port conflicts,
-firewall rules, and remote SSH access remain site responsibilities.
+A locally computed checksum establishes repeatable identity, not provider
+authenticity. Model formats are recorded, not converted; archives are stored
+as opaque files, never automatically extracted or executed.
+The helper does not turn incompatible models into QuPath-compatible models.
 
-## Command Line and Batch Use
+Repeat the same install to resume a verified partial download or reuse a complete
+member. A pinned ID cannot be replaced by different bytes. New revisions require
+a new ID/version. A corrupt member causes existing installs, new installs and
+`run` to fail, without deleting prior members or old staging recovery directories.
+Restore the exact original bytes/permissions from a trusted backup, or prepare
+a new clean root. Do not delete `.install.lock`: its persistent inode uses a
+kernel lock, released when the process exits. Unknown/unsafe control entries
+fail explicitly. File locking and atomic no-replace publication are required;
+unsupported shared filesystems must be prepared on a supported local filesystem
+and copied intact while idle.
 
-Show upstream identity and help through the default command:
+## Scope, licensing and provenance
+
+The image retains the official runtime, Bio-Formats, OpenSlide, OME-Zarr, ImageJ,
+Groovy, processing, SVG, training and DJL components, bundled JRE/Javadocs and
+dependency notices. The separate extension catalog (including InstanSeg,
+WSInfer, StarDist, OMERO and Py4J) is **not installed wholesale**. These are
+independently versioned applications/integrations with their own requirements;
+installing a CPU engine does not install such an extension.
+
+QuPath's GPL does not license every model, image, remote service or native-engine
+dependency. PyTorch, TensorFlow, DJL and their transitive components retain their
+own terms. Check the recorded notices and provider terms before downloading,
+commercial use or cross-user sharing. Model licenses may be more restrictive.
+The packaging provides mechanisms, not authorization to redistribute data.
+
+Runtime provenance:
+`/usr/share/qupath-taffish/source.txt` and
+`/usr/share/qupath-taffish/debian-packages.tsv`.
+Corresponding official source:
+`/usr/share/qupath-source/qupath-v0.7.1-source.tar.gz`.
+Upstream notices remain in `/opt/QuPath/lib/app/` and its `licenses/` directory.
+
+The official Linux runtime is x86-64. Docker/Podman on another architecture
+request amd64 emulation, which is slower and is not native ARM64 support.
+Native host drag-and-drop is not equivalent to browser desktop access.
+External documentation links should be opened in the host browser if a desktop
+browser is unavailable. QuPath is a research application, not a medical
+diagnostic device; validate methods and outputs for your study.
+
+## Local checkout (maintainers)
+
+Short commands can use `taf run -b docker QuPath --version`. In TAFFISH 0.12.0,
+the audited long-running `taf run` path buffered startup messages and returned
+1 after Ctrl-C, although the owned session was cleaned. Use the generated
+wrapper for interactive development instead; installed users use `taf-qupath`.
 
 ```sh
-taf-qupath -- --version
-taf-qupath -- --help
+taf build
+TAFFISH_CONTAINER_BACKEND=docker \
+TAFFISH_DOCKER_RUN_ARGS='-p 127.0.0.1:8765:5801' \
+./target/taf-qupath-v0.7.1-r1 qupath-gui --host-port 8765 --demo
 ```
 
-For upstream subcommands, explicitly name `QuPath` so TAFFISH command mode does
-not interpret `script` or `convert-ome` as another container executable:
+The installed/generated wrapper path is separately tested for immediate
+startup output, Ctrl-C/TERM status and cleanup. Do not infer those semantics
+from a successful short `taf run`.
 
-```sh
-taf-qupath QuPath script analysis.groovy --image slide.svs
-taf-qupath QuPath convert-ome input.svs output.ome.tif
-```
+## Citation and upstream help
 
-Use a `.groovy` file for non-trivial code. Complex inline `-c` expressions can
-contain whitespace, quotes, and shell metacharacters that are not guaranteed
-to survive every generated-wrapper shell boundary unchanged; this is a
-wrapper argument boundary, not a missing QuPath scripting feature.
+Bankhead P, Loughrey MB, Fernandez JA, et al. QuPath: Open source software for
+digital pathology image analysis. *Scientific Reports* 7, 16878 (2017).
+[DOI: 10.1038/s41598-017-17204-5](https://doi.org/10.1038/s41598-017-17204-5).
 
-Useful upstream help:
-
-```sh
-taf-qupath QuPath script --help
-taf-qupath QuPath convert-ome --help
-```
-
-`script` does not save project data unless requested with upstream `--save`.
-`convert-ome` writes `.ome.tif`/`.ome.tiff` or `.ome.zarr`, refuses an existing
-output by default, and supports crop, series, z/timepoint, tiling, pyramid, and
-compression options.
-
-## Inputs, Outputs, and Persistence
-
-Common inputs include whole-slide images, ordinary microscopy images, QuPath
-`.qpproj` projects, and Groovy scripts. Reader availability and metadata
-quality depend on the file format and producer; verify important proprietary
-formats with representative files.
-
-Projects, annotations, measurements, rendered images, OME exports, and script
-outputs are written where directed by QuPath. Keep input and output paths in a
-host directory made visible by the selected TAFFISH backend.
-
-QuPath's configurable user directory contains optional extensions, scripts,
-styles, colormaps, and logs. For persistent optional extensions, mount a host
-directory, for example `-v "$PWD/qupath-user:/qupath-user"`, and select
-`/qupath-user` as the QuPath user directory in Preferences. Java preferences
-are separate from that directory and persist only when the container home is
-persisted by the runtime configuration.
-
-## Container Contents and Provenance
-
-The image retains the official `QuPath-v0.7.0-Linux.tar.xz` application without
-removing its JRE, application JARs, Javadocs, or dependency licenses. Runtime
-GUI packages add Xvfb, twm, x11vnc, noVNC, websockify, D-Bus, fonts, and the
-GTK/X11 libraries required by JavaFX.
-
-Provenance is recorded at:
-
-```text
-/usr/share/qupath-taffish/source.txt
-/usr/share/qupath-taffish/debian-packages.tsv
-```
-
-The corresponding upstream v0.7.0 source archive is included at:
-
-```text
-/usr/share/qupath-source/qupath-v0.7.0-source.tar.gz
-```
-
-Upstream and third-party license materials remain under
-`/opt/QuPath/lib/app/` and `/opt/QuPath/lib/app/licenses/`.
-
-## Platform and Resource Notes
-
-The official v0.7.0 Linux launcher, bundled JRE, JavaFX JARs, and native image
-libraries are x86-64. The app therefore declares native `linux/amd64` only.
-On Apple Silicon or another arm64 Docker/Podman host, the wrapper requests
-`--platform linux/amd64`; this is emulation, not native arm64 support, and GUI
-startup or intensive analysis may be slower.
-
-QuPath can be memory-intensive on whole-slide images. Its official launcher
-limits the JVM to 50% of visible container memory. Adjust container memory at
-the backend level when working with large images. The packaged GUI uses
-software OpenGL for portable noVNC operation; GPU/model-specific DJL workflows
-may need additional upstream extensions, models, and runtime configuration.
-
-## Boundaries
-
-- QuPath is an upstream research application and is not a medical diagnostic
-  device; validate methods, parameters, and outputs for the intended study.
-- `--quiet` is used by `qupath-gui` to suppress first-run/update dialogs and
-  automatic update checks. Manual extension and update operations can use the
-  network when the container is allowed network access.
-- The container does not embed a general web browser. Open documentation links
-  in the host browser if Java's desktop-link action is unavailable remotely.
-- noVNC provides pixels, keyboard, and pointer access; native drag-and-drop
-  from the host desktop is not equivalent to a local QuPath installation.
-- Automated smoke tests cover identity, bundled components, real Groovy image
-  handling, OME-TIFF conversion, modal-free demo GUI readiness, and signal
-  cleanup. Desktop QA also covers a real zoom interaction and current-viewer
-  PNG export. It does not replace visual review or scientific validation on
-  production slides.
-
-## License and Citation
-
-TAFFISH packaging files use Apache-2.0. QuPath remains GPL-3.0-or-later and its
-bundled dependencies keep their respective terms and notices.
-
-For scientific use, cite:
-
-> Bankhead P, Loughrey MB, Fernandez JA, et al. QuPath: Open source software
-> for digital pathology image analysis. Scientific Reports 7, 16878 (2017).
-
-DOI: [10.1038/s41598-017-17204-5](https://doi.org/10.1038/s41598-017-17204-5)
+[QuPath manual](https://qupath.readthedocs.io/en/stable/) ·
+[Upstream 0.7.1 release](https://github.com/qupath/qupath/releases/tag/v0.7.1)

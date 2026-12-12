@@ -1,2 +1,0 @@
-<taf-app:container:ghcr.io/taffish/qupath:0.7.0-r1$@[docker/podman: --init --platform linux/amd64]>
-QuPath ::*ARGV*::

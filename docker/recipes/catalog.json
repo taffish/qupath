@@ -1,0 +1,24 @@
+{
+  "schema": "taffish.qupath.catalog.v1",
+  "catalog": "djl-0.41.0-linux-amd64-cpu-20261210",
+  "default": null,
+  "resources": [
+    {
+      "id": "pytorch-cpu-linux-amd64-djl-0.41.0",
+      "version": "2.7.1",
+      "engine": "pytorch",
+      "download_bytes": 115758052,
+      "installed_payload_bytes": 452231834,
+      "source": "https://publish.djl.ai/pytorch/2.7.1/files.txt"
+    },
+    {
+      "id": "tensorflow-cpu-linux-amd64-djl-0.41.0",
+      "version": "2.16.1",
+      "engine": "tensorflow",
+      "download_bytes": 148778937,
+      "installed_payload_bytes": 632320805,
+      "source": "https://publish.djl.ai/tensorflow/2.16.1/files.txt"
+    }
+  ],
+  "scope": "Explicit CPU engines only. Scientific models and independent extensions are not selected or downloaded automatically."
+}
